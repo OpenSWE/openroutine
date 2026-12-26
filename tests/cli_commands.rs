@@ -236,9 +236,13 @@ fn a_dry_run_shows_where_and_under_what_limits_it_would_run() {
 fn a_dry_run_predicts_when_each_kind_of_task_would_next_fire() {
     let env = TestEnv::new();
     env.write_task("nightly", NIGHTLY);
+    // Tomorrow, not a fixed date: the CLI reads the real clock, so a fixed date stops being "next" once it passes.
+    let day = (chrono::Utc::now() + chrono::Duration::days(1))
+        .format("%Y-%m-%d")
+        .to_string();
     env.write_task(
         "once",
-        "---\ndescription: Once\nat: \"2026-12-25T09:00:00Z\"\nagent: stub\n---\n\nping\n",
+        &format!("---\ndescription: Once\nat: \"{day}T09:00:00Z\"\nagent: stub\n---\n\nping\n"),
     );
     env.write_task(
         "ondemand",
@@ -250,7 +254,7 @@ fn a_dry_run_predicts_when_each_kind_of_task_would_next_fire() {
     assert!(cron.contains("T02:0"), "a jittered next fire: {cron}");
 
     let once = env.run_ok(&["run", "once", "--dry-run"]);
-    assert!(once.contains("2026-12-25"), "{once}");
+    assert!(once.contains(&day), "{once}");
 
     // No cron and no at: it runs once, when the daemon takes it in.
     let asap = env.run_ok(&["run", "ondemand", "--dry-run"]);
